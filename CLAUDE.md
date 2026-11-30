@@ -4,7 +4,7 @@
 
 `pibooth-rclone-upload` is a single-file [pibooth](https://github.com/pibooth/pibooth) plugin (`pibooth_rclone_upload.py`, written against pibooth 2.1.0) that uploads captured pictures, GIFs, videos, QR codes and gallery sidecar files to any rclone remote by shelling out to the `rclone` CLI. Designed to work alongside the author's pibooth-qrcode and pibooth-gallery plugins. MIT licensed.
 
-Repo contents: `pibooth_rclone_upload.py` (all code), `pyproject.toml` (setuptools packaging), `README.md` (also the PyPI long description), `CHANGELOG.md`, `LICENSE`. There is no test suite, linter or CI. The plugin is published on PyPI as `pibooth-rclone-upload` and registers itself with pibooth through the `pibooth` entry point group in `pyproject.toml`, so users do not set `[GENERAL] plugins`. The version lives only in `__version__` in the plugin file (currently 1.5.0); `pyproject.toml` reads it dynamically. Bump it and add a `CHANGELOG.md` entry for each release.
+Repo contents: `pibooth_rclone_upload.py` (all code), `pyproject.toml` (setuptools packaging), `README.md` (also the PyPI long description), `CHANGELOG.md`, `LICENSE`. There is no test suite, linter or CI. The plugin is published on PyPI as `pibooth-rclone-upload` and registers itself with pibooth through the `pibooth` entry point group in `pyproject.toml`, so users do not set `[GENERAL] plugins`. The version lives only in `__version__` in the plugin file (currently 1.6.0); `pyproject.toml` reads it dynamically. Bump it and add a `CHANGELOG.md` entry for each release.
 
 ## Running / testing
 
@@ -33,7 +33,7 @@ Pibooth hooks (all in the one file):
 Upload logic:
 
 - `_upload_folder` globs the picture folder (non-recursive), sorts by mtime, skips files already in the manifest, and selects files by extension or QR-code suffix+extension. Each file is sent with `rclone copyto`.
-- `SIDECAR_FILES` (`thumbs.json`, `gallery.html`) change constantly: they are re-uploaded every pass and never recorded in the manifest.
+- Sidecar files (option `RCLONE_sidecar_files`, default constant `SIDECAR_FILES` = `index.html,gallery.html,privacy.html,robots.txt,thumbs.json`) change over time: they are re-uploaded whenever their (mtime, size) differs from the last successful upload (tracked in-memory in `_sidecar_state`, so once per start) and never recorded in the manifest.
 - The manifest (`.rclone_uploaded_manifest.txt` by default) lives in the picture folder, one filename per line, appended only after a successful non-dry-run upload.
 - `_upload_lock` serialises rclone jobs between per-picture and exit uploads.
 - Picture folders come from pibooth's `[GENERAL] directory` (a tuple, via `cfg.gettuple`) unless `RCLONE_local_path` overrides it (relative paths resolve against each pibooth dir).

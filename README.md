@@ -46,7 +46,7 @@ from the plugin.**
 - Per-file uploads during booth operation
 - Optional bulk upload on exit
 - Manifest file to prevent duplicate uploads
-- Uploads gallery metadata (`thumbs.json` and `gallery.html`)
+- Uploads gallery files (`index.html`, `gallery.html`, `privacy.html`, `robots.txt` and `thumbs.json`) whenever they change
 - Optional QR code uploads with configurable suffix and extension
 - Threaded uploads to avoid blocking pibooth
 - Dry-run mode for safe testing
@@ -143,6 +143,8 @@ All available configuration options are listed below.
 
 - `RCLONE_file_extensions` (str, default: `.jpg,.jpeg,.png,.gif,.mp4,.json,.html`): Comma-separated list of file extensions to upload.
 
+- `RCLONE_sidecar_files` (str, default: `index.html,gallery.html,privacy.html,robots.txt,thumbs.json`): Comma-separated file names in the picture folder that are re-uploaded whenever they change, regardless of `RCLONE_file_extensions`. They are never recorded in the manifest. Plain file names only; any folder part is ignored.
+
 - `RCLONE_upload_on_exit` (bool, default: `True`): Upload remaining files when pibooth exits.
 
 - `RCLONE_bulk_on_exit` (bool, default: `False`): Perform a single bulk `rclone copy` on exit.
@@ -169,8 +171,9 @@ After each capture, the plugin:
 - Detects new files matching configured extensions (and QR codes)
 - Uploads them individually using `rclone copyto`
 - Records successful uploads in the manifest file
-- Always re-uploads `thumbs.json` and `gallery.html`, which change constantly,
-  and never records them in the manifest
+- Re-uploads `index.html`, `gallery.html`, `privacy.html`, `robots.txt` and
+  `thumbs.json` whenever they change (and once after each pibooth start), and
+  never records them in the manifest
 
 Uploads run in a background thread to avoid blocking the UI. Pictures
 "forgotten" on the print screen are moved out of the folder before the upload

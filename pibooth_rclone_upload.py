@@ -18,7 +18,7 @@ user running pibooth, an error naming the offending setting is logged and the
 plugin deactivates itself. pibooth itself keeps running.
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 import io
 import os
@@ -35,8 +35,12 @@ from pibooth.utils import LOGGER
 SECTION = "RCLONE"
 RCLONE_MANIFEST = ".rclone_uploaded_manifest.txt"
 
-# Files that change over time: re-uploaded on every run, never put in the manifest.
-SIDECAR_FILES = ("thumbs.json", "gallery.html")
+# Default for RCLONE_sidecar_files: files that change over time are re-uploaded
+# whenever they change and are never put in the manifest.
+SIDECAR_FILES = "index.html,gallery.html,privacy.html,robots.txt,thumbs.json"
+
+# Last uploaded (mtime_ns, size) per sidecar file, so unchanged ones are not re-sent.
+_sidecar_state = {}
 
 # Only one rclone job at a time (per-picture uploads vs. the exit upload).
 _upload_lock = threading.Lock()
@@ -63,6 +67,9 @@ OPTIONS = [
      "Dry run (log only)", ["True", "False"]),
     ("RCLONE_file_extensions", ".jpg,.jpeg,.png,.gif,.mp4,.json,.html",
      "Comma separated file extensions to upload", None, None),
+    ("RCLONE_sidecar_files", SIDECAR_FILES,
+     "Comma separated file names (in the picture folder) that are re-uploaded whenever they change, "
+     "regardless of the extension list", None, None),
     ("RCLONE_upload_on_exit", True, "Upload anything still pending when pibooth exits", None, None),
     ("RCLONE_bulk_on_exit", False,
      "On exit, run one 'rclone copy' of the whole folder instead of per-file uploads", None, None),
@@ -194,6 +201,8 @@ def _read_settings(cfg) -> dict:
         "dry_run": _get_bool(cfg, "RCLONE_dry_run"),
         "extensions": [x.strip().lower()
                        for x in _get_str(cfg, "RCLONE_file_extensions").split(",") if x.strip()],
+        "sidecar_files": [Path(x.strip()).name
+                          for x in _get_str(cfg, "RCLONE_sidecar_files").split(",") if x.strip()],
         "upload_on_exit": _get_bool(cfg, "RCLONE_upload_on_exit"),
         "bulk_on_exit": _get_bool(cfg, "RCLONE_bulk_on_exit"),
         "manifest_name": _get_str(cfg, "RCLONE_manifest_name") or RCLONE_MANIFEST,
@@ -331,7 +340,7 @@ def _upload_folder(folder: Path, settings: dict):
     dest = _dest(settings)
     manifest = folder / settings["manifest_name"]
     uploaded = _read_manifest(manifest)
-    skip = set(SIDECAR_FILES) | {settings["manifest_name"]}
+    skip = set(settings["sidecar_files"]) | {settings["manifest_name"]}
 
     files = sorted((f for f in folder.glob("*") if f.is_file()), key=_mtime)
 
@@ -344,11 +353,20 @@ def _upload_folder(folder: Path, settings: dict):
         if f.suffix.lower() in settings["extensions"] or is_qrcode:
             candidates.append(f)
 
-    # Gallery helper files change constantly, so always push the latest copy.
-    for name in SIDECAR_FILES:
+    # Gallery helper files change over time: push them whenever they have changed
+    # since the last successful upload (in-memory, so once per run at startup).
+    for name in settings["sidecar_files"]:
         f = folder / name
-        if f.exists():
-            _run_rclone_copyto(f, dest, settings["args"], settings["dry_run"], settings["timeout_per_file"])
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        signature = (st.st_mtime_ns, st.st_size)
+        if _sidecar_state.get(f) == signature:
+            continue
+        ok = _run_rclone_copyto(f, dest, settings["args"], settings["dry_run"], settings["timeout_per_file"])
+        if ok and not settings["dry_run"]:
+            _sidecar_state[f] = signature
 
     for f in candidates:
         ok = _run_rclone_copyto(f, dest, settings["args"], settings["dry_run"], settings["timeout_per_file"])

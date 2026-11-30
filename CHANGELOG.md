@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+
+- New option `RCLONE_sidecar_files`: a comma-separated list of file names in the
+  picture folder that are re-uploaded whenever they change, regardless of
+  `RCLONE_file_extensions`, and never recorded in the manifest. The default is
+  `index.html,gallery.html,privacy.html,robots.txt,thumbs.json` (previously only
+  `thumbs.json` and `gallery.html` were hard-coded).
+- Sidecar files are now uploaded only when their modification time or size changes,
+  instead of on every upload pass. They are sent once after each pibooth start.
+- Existing installs: the `[RCLONE]` section is only auto-added when missing, so add
+  `RCLONE_sidecar_files` to `pibooth.cfg` by hand to change the list. The default
+  applies otherwise.
+
 ## 1.5.0
 
 - Now packaged for PyPI: `pip install pibooth-rclone-upload`. pibooth discovers the
